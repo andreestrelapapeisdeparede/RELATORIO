@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
@@ -509,11 +509,13 @@ function normalizeRows(csvText){
 async function fetchData(showOverlay){
   const url = localStorage.getItem(STORAGE_KEY);
   if (showOverlay) document.getElementById('loadOverlay').classList.remove('hidden');
+
+  // Etapa 1: buscar e ler os dados. Só um erro AQUI conta como "erro ao conectar".
   try {
     let csvText;
     if (url){
       const res = await fetch(url + (url.includes('?')?'&':'?') + 'cachebust=' + Date.now());
-      if (!res.ok) throw new Error('fetch failed');
+      if (!res.ok) throw new Error('fetch failed: ' + res.status);
       csvText = await res.text();
       setStatus(true);
     } else {
@@ -524,14 +526,19 @@ async function fetchData(showOverlay){
     if (url && RAW.length === 0) {
       setStatus(false, 'conectado, mas 0 linhas — confira a aba/link');
     }
+  } catch(e){
+    console.error('Falha ao buscar/ler os dados:', e);
+    setStatus(false, 'erro ao conectar — usando exemplo');
+    RAW = normalizeRows(EXAMPLE_CSV);
+  }
+
+  // Etapa 2: renderizar (filtros, KPIs, gráficos, tabelas). Erros aqui NÃO devem
+  // ser confundidos com falha de conexão — eles aparecem só no console.
+  try {
     buildFilterOptions();
     applyFilters();
   } catch(e){
-    console.error(e);
-    setStatus(false, 'erro ao conectar — usando exemplo');
-    RAW = normalizeRows(EXAMPLE_CSV);
-    buildFilterOptions();
-    applyFilters();
+    console.error('Falha ao renderizar o painel (dados foram lidos normalmente):', e);
   } finally {
     document.getElementById('loadOverlay').classList.add('hidden');
   }
